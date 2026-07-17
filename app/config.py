@@ -14,7 +14,13 @@ APP_NAME = "PixelPilot"
 
 # The app creates its own virtual MIDI source with this name; other software
 # (MadMapper, Resolume, Ableton, …) subscribes to it as a MIDI input (PRD §33).
-VIRTUAL_PORT_NAME = "PixelPilot"
+VIRTUAL_PORT_FALLBACK_CONTROLLER = "Controller"
+VIRTUAL_PORT_NAME = f"{APP_NAME} {VIRTUAL_PORT_FALLBACK_CONTROLLER}"
+
+
+def virtual_port_name(controller_name: str | None) -> str:
+    name = (controller_name or "").strip() or VIRTUAL_PORT_FALLBACK_CONTROLLER
+    return f"{APP_NAME} {name}"
 
 # Bundled, read-only assets shipped with the app (PRD §5).
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"

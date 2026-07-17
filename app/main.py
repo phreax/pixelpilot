@@ -22,7 +22,7 @@ from app.controller.events import ControllerEvent
 from app.controller.factory import create_adapter
 from app.midi.engine import MidiEngine
 from app.profiles import repository
-from app.state.store import StateStore
+from app.state.store import ConnectionState, StateStore
 from app.ui.app_shell import GamepadMapperUI
 
 # Shared services, created once in on_startup and read by the page.
@@ -67,12 +67,25 @@ def build_app() -> None:
                 midi_log.debug("send %s ch=%d num=%d val=%d", kind, channel + 1, number, value)
 
         engine = MidiEngine(observer=observe)
-        if not engine.set_output(config.VIRTUAL_PORT_NAME, virtual=True):
-            logging.getLogger(__name__).warning("virtual MIDI port could not be created")
+        app_log = logging.getLogger(__name__)
+
+        def set_virtual_output(controller_name: str | None = None) -> None:
+            port_name = config.virtual_port_name(controller_name)
+            if engine.output_name == port_name:
+                return
+            if not engine.set_output(port_name, virtual=True):
+                app_log.warning("virtual MIDI port %r could not be created", port_name)
+
+        set_virtual_output()
+
+        def on_connection(state: ConnectionState) -> None:
+            store.set_connection(state)
+            if state.connected:
+                set_virtual_output(state.controller_name)
 
         adapter, backend_name = create_adapter(
             settings.get("controller_backend", "auto"),
-            on_connection=store.set_connection,
+            on_connection=on_connection,
         )
 
         def on_event(event: ControllerEvent) -> None:

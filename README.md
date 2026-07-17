@@ -13,7 +13,8 @@ MadMapper, Ableton Live, Synesthesia, and friends.
 - Detects a connected gamepad and keeps trying to reconnect if it drops.
 - Shows live input on a controller twin: purple for selected controls, magenta for
   live input.
-- Creates a virtual MIDI source named `PixelPilot`.
+- Creates a virtual MIDI source named `PixelPilot <controller name>`, for example
+  `PixelPilot 8BitDo 2C`.
 - Ships with a complete default CC map for sticks, buttons, D-pad, triggers, and
   system buttons.
 - Lets you edit mappings in MIDI Map Mode and save reusable JSON profiles.
@@ -69,7 +70,7 @@ GAMEPAD_BACKEND=mock python -m app.main
 ## Basic Use
 
 1. Connect the controller before or after launching the app.
-2. Open your target software and select `PixelPilot` as a MIDI input.
+2. Open your target software and select the `PixelPilot <controller name>` MIDI input.
 3. Move a stick or press a button. The controller twin should light up and MIDI should
    be sent immediately.
 4. Turn on MIDI Map Mode to select controls on the controller image.

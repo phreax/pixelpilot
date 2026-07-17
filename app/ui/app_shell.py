@@ -219,10 +219,12 @@ class GamepadMapperUI:
 
     def _output_markup(self) -> str:
         """Status pill for the app's own virtual MIDI device."""
-        active = self._engine.output_name == config.VIRTUAL_PORT_NAME
+        output_name = self._engine.output_name
+        active = output_name is not None
         dot = "gm-dot-green" if active else "gm-dot-red"
+        label = output_name or config.virtual_port_name(self._store.connection().controller_name)
         return (f'<div class="gm-pill"><span class="gm-dot {dot}"></span>'
-                f'{config.VIRTUAL_PORT_NAME}</div>')
+                f'{label}</div>')
 
     def set_profile(self, name: str) -> None:
         self._profile = repository.load_profile(name)
