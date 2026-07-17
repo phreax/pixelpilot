@@ -3,7 +3,7 @@
 ## What it is
 A small, native macOS desktop app that connects a generic 8BitDo-style gamepad,
 shows a live digital twin of the controller, and maps every input to MIDI messages
-for use with TouchDesigner, Resolume, MadMapper, Ableton Live, and similar tools.
+for use with TouchDesigner, Resolume, MadMapper, Ableton Live, Synesthesia, and similar tools.
 
 Full product spec: [`specs/gamepad-midi-mapper-prd.md`](specs/gamepad-midi-mapper-prd.md).
 

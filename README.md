@@ -4,7 +4,7 @@ A small, playful macOS app for turning a gamepad into a MIDI controller.
 
 It shows a live digital twin of the controller, lights up the controls as you play,
 and sends MIDI CC or Note messages to creative tools like TouchDesigner, Resolume,
-MadMapper, Ableton Live, and friends.
+MadMapper, Ableton Live, Synesthesia, and friends.
 
 ![PixelPilot screenshot](assets/screenshot.png)
 
@@ -33,7 +33,7 @@ or through the fallback pyglet backend, but they have not been verified yet.
 - macOS
 - Python 3.12+
 - A MIDI-capable target app if you want to use the output, for example Ableton Live,
-  TouchDesigner, Resolume, or MadMapper
+  Synesthesia, TouchDesigner, Resolume, or MadMapper
 
 The app is macOS-first. The current hardware path is only tested on macOS.
 

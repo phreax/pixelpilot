@@ -45,7 +45,7 @@ The controller input layer already exists in another application and should be r
 
 - VJs and projection-mapping artists.
 - Musicians and live performers.
-- TouchDesigner, Resolume, MadMapper, and Ableton Live users.
+- TouchDesigner, Resolume, MadMapper, Ableton Live, and Synesthesia users.
 - Developers or artists using gamepads as expressive performance controllers.
 - Users who need a simple bridge between a Bluetooth or wireless gamepad and MIDI-capable software.
 
@@ -1212,7 +1212,7 @@ Potential post-MVP work:
 - Per-controller profile auto-selection.
 - OSC output.
 - Virtual MIDI port creation.
-- Mapping templates for Resolume, MadMapper, TouchDesigner, and Ableton.
+- Mapping templates for Resolume, MadMapper, TouchDesigner, Ableton, and Synesthesia.
 - Multi-message mappings.
 - Macros.
 - Chorded button combinations.
