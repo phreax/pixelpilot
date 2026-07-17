@@ -1,1 +1,1 @@
-"""UI-facing state: the thread-safe bridge between the poll thread and NiceGUI."""
+"""UI-facing state: the bridge between input polling and NiceGUI rendering."""

@@ -8,6 +8,7 @@ sync because both call the same ``on_select``.
 from __future__ import annotations
 
 from collections.abc import Callable
+import json
 
 from nicegui import ui
 
@@ -46,7 +47,9 @@ class ControlsList:
 
     def _row(self, control: control_ids.ControlDef) -> None:
         name, _, sub = control.label.partition("—")
-        with ui.element("div").classes("gm-control-row") as row:
+        with ui.element("div").classes("gm-control-row").props(
+            f"data-control-id={control.control_id}"
+        ) as row:
             self._rows[control.control_id] = row
             ui.html(f'<div class="gm-badge">{_BADGES.get(control.control_id, "•")}</div>')
             with ui.column().classes("gap-0"):
@@ -65,3 +68,13 @@ class ControlsList:
                 classes += " flash"
             row._classes = classes.split()
             row.update()
+
+    def scroll_to(self, control_id: str) -> None:
+        if control_id not in self._rows:
+            return
+        selector = f'[data-control-id="{control_id}"]'
+        ui.run_javascript(
+            "document.querySelector("
+            f"{json.dumps(selector)}"
+            ")?.scrollIntoView({behavior:'smooth', block:'center', inline:'nearest'});"
+        )

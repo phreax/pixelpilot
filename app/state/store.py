@@ -1,9 +1,8 @@
-"""Thread-safe controller state store (PRD §20, §24 threading).
+"""Thread-safe controller state store (PRD §20, §24 state bridge).
 
-Controller events arrive on the polling thread; the NiceGUI thread reads current
-values to paint the twin. The store owns a bounded event queue (producer = poll
-thread) that the UI drains on a timer, keeping raw input off the render path and
-avoiding full-page rerenders per event.
+Controller events arrive from the input polling timer; the render timer reads current
+values to paint the twin. The store owns a bounded event queue that the UI drains on a
+timer, keeping raw input off the render path and avoiding full-page rerenders per event.
 """
 
 from __future__ import annotations
@@ -37,10 +36,10 @@ class StateStore:
         self._activity: deque[tuple[float, float]] = deque(maxlen=activity_samples)
         self._last_event_at = 0.0
 
-    # --- Producer side (poll thread) -------------------------------------------
+    # --- Producer side (input poll timer) --------------------------------------
 
     def push_event(self, event: ControllerEvent) -> None:
-        """Enqueue an event from the polling thread (drops if the UI stalls)."""
+        """Enqueue an event from the polling timer (drops if the UI stalls)."""
         try:
             self._events.put_nowait(event)
         except queue.Full:
@@ -50,7 +49,7 @@ class StateStore:
         with self._lock:
             self._connection = state
 
-    # --- Consumer side (UI thread) ---------------------------------------------
+    # --- Consumer side (render timer) ------------------------------------------
 
     def drain(self) -> list[ControllerEvent]:
         """Pop all queued events, fold them into current state, and return them."""
@@ -75,7 +74,7 @@ class StateStore:
         self._last_event_at = event.timestamp
         self._activity.append((event.timestamp, magnitude))
 
-    # --- Reads (UI thread) ------------------------------------------------------
+    # --- Reads (UI render path) -------------------------------------------------
 
     def connection(self) -> ConnectionState:
         with self._lock:

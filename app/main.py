@@ -1,11 +1,13 @@
 """Composition root: wire the layers, serve assets, and run the native window (PRD §25).
 
-Startup: load settings + active profile, create the virtual MIDI device, start controller
-polling. Controller events fan out to the MIDI engine (send) and the state store (UI).
+Startup: load settings + active profile, create the virtual MIDI device, and wire the
+controller adapter. The UI shell drives controller polling from its timer so macOS
+GameController reads happen on the app's main-loop path. Controller events fan out to
+the MIDI engine (send) and the state store (UI).
 
 Hardware/services are created in ``on_startup`` (fires once when the server starts) —
 NOT at import time — because NiceGUI native re-imports this module in a subprocess, and
-we must not open MIDI ports or controller threads twice.
+we must not open MIDI ports or controller adapters twice.
 """
 
 from __future__ import annotations

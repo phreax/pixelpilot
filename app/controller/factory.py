@@ -1,7 +1,7 @@
 """Backend selection and adapter assembly (PRD §22).
 
-`auto` prefers the macOS GameController backend (reliable under Cocoa) and falls back
-to the pyglet backend; `mock` forces the synthetic device. The env var GAMEPAD_BACKEND
+`auto` prefers the macOS GameController backend and only falls back to pyglet if that
+backend cannot start; `mock` forces the synthetic device. The env var GAMEPAD_BACKEND
 overrides the stored setting, so UI work needs no hardware.
 """
 
@@ -16,7 +16,7 @@ from app.state.store import ConnectionState
 
 
 class AutoBackend:
-    """Try the macOS GameController backend, then pyglet — whichever has a device."""
+    """Try the macOS GameController helper first, then pyglet if it cannot start."""
 
     def __init__(self) -> None:
         self._backends: list[ControllerBackend] = []
@@ -30,9 +30,9 @@ class AutoBackend:
         self._active: ControllerBackend | None = None
 
     def reconnect(self) -> None:
-        # Prefer GameController whenever it has a device (it does the controller
-        # handshake and is focus-independent). Only fall back to pyglet if GC has
-        # nothing. Re-evaluated on each (re)connect so a mode change can switch us.
+        # On macOS, keep GameController active once its helper process starts. Pyglet
+        # can misidentify 8BitDo pads as a Switch Pro controller without delivering
+        # input, so device presence alone is not a good fallback signal there.
         for backend in self._backends:  # GameController first, then pyglet
             backend.reconnect()
             if getattr(backend, "available", lambda: False)():

@@ -18,8 +18,7 @@ from nicegui import ui
 from app.config import DEFAULT_DEADZONE
 from app.controller import control_ids
 from app.state.store import StateStore
-from app.ui import coordinates
-from app.ui.coordinates import GEOMS, STICK_ANCHORS, Geom
+from app.ui.coordinates import DARK_GEOMS, DARK_STICK_ANCHORS, GEOMS, STICK_ANCHORS, Geom
 
 VIEWBOX = 1000
 
@@ -28,14 +27,6 @@ _MAGENTA_LINE = "var(--magenta-500)"
 _PURPLE_FILL = "rgba(124, 77, 255, 0.48)"
 _PURPLE_LINE = "var(--purple-500)"
 _GLOW = "filter:drop-shadow(0 0 8px rgba(124,77,255,.7))"
-
-# Triangular clip-paths for the d-pad hover/hit regions, per direction.
-_DPAD_CLIP = {
-    "up": "polygon(50% 0%, 100% 100%, 0% 100%)",
-    "down": "polygon(0% 0%, 100% 0%, 50% 100%)",
-    "left": "polygon(0% 50%, 100% 0%, 100% 100%)",
-    "right": "polygon(100% 50%, 0% 0%, 0% 100%)",
-}
 
 
 class ControllerTwin:
@@ -53,6 +44,7 @@ class ControllerTwin:
         self._get_map_mode = get_map_mode
         self._stage: ui.element | None = None
         self._overlay: ui.html | None = None
+        self._hit_layer: ui.element | None = None
 
     def build(self, light_image: str, dark_image: str) -> None:
         with ui.element("div").classes("gm-stage") as stage:
@@ -62,33 +54,42 @@ class ControllerTwin:
                 f'<img class="gm-base gm-base-dark" src="/assets/{dark_image}" alt="Controller">'
             )
             self._overlay = ui.html("").classes("gm-overlay")
-            self._build_hit_regions()
+            with ui.element("div").classes("gm-hit-layer gm-hit-layer-light") as hit_layer:
+                self._hit_layer = hit_layer
+                self._build_hit_regions(GEOMS)
+            with ui.element("div").classes("gm-hit-layer gm-hit-layer-dark"):
+                self._build_hit_regions(DARK_GEOMS)
 
     def set_image(self, *_a, **_k) -> None:
         """No-op: both artworks are present and swapped by CSS via data-theme."""
 
     # --- Hit regions (click-to-select in Map Mode) ------------------------------
 
-    def _build_hit_regions(self) -> None:
+    def _build_hit_regions(self, geoms: tuple[Geom, ...]) -> None:
         pct = 100 / VIEWBOX
-        for geom in GEOMS:
+        for geom in geoms:
             if geom.shape == "stick":
                 continue  # the press-region circle covers the stick
-            size = 2 * geom.r * pct
             # D-pad hit areas are triangular (matching the highlight); others round.
             if geom.shape == "dpad":
-                clip = _DPAD_CLIP[geom.control_id.rsplit("_", 1)[1]]
-                shape_css = f"clip-path:{clip}; border-radius:0;"
-                size *= 1.25  # triangles need a slightly larger box to cover the arm
+                left, top, width, height, clip = _dpad_hit_box(
+                    geom, geom.control_id.rsplit("_", 1)[1]
+                )
+                style = (
+                    f"position:absolute; left:{left * pct}%; top:{top * pct}%;"
+                    f"width:{width * pct}%; height:{height * pct}%;"
+                    f"clip-path:{clip}; border-radius:0; cursor:pointer;"
+                )
             else:
-                shape_css = "border-radius:50%;"
-            hit = (
-                ui.element("div")
-                .style(
+                size = 2 * geom.r * pct
+                style = (
                     f"position:absolute; left:{geom.cx * pct}%; top:{geom.cy * pct}%;"
                     f"width:{size}%; height:{size}%; transform:translate(-50%,-50%);"
-                    f"{shape_css} cursor:pointer;"
+                    "border-radius:50%; cursor:pointer;"
                 )
+            hit = (
+                ui.element("div")
+                .style(style)
                 .classes("gm-hit")
             )
             hit.on("click", lambda _e, cid=geom.control_id: self._on_select(cid))
@@ -106,10 +107,18 @@ class ControllerTwin:
         self._stage._classes = stage_classes
         self._stage.update()
 
+        self._overlay.set_content(
+            f'<svg viewBox="0 0 {VIEWBOX} {VIEWBOX}" xmlns="http://www.w3.org/2000/svg">'
+            f'<g class="gm-svg-light">{self._parts(GEOMS, STICK_ANCHORS)}</g>'
+            f'<g class="gm-svg-dark">{self._parts(DARK_GEOMS, DARK_STICK_ANCHORS)}</g>'
+            f'</svg>'
+        )
+
+    def _parts(self, geoms: tuple[Geom, ...], stick_anchors: dict[str, Geom]) -> str:
         selected = self._get_selected()
         parts: list[str] = []
 
-        for geom in GEOMS:
+        for geom in geoms:
             cid = geom.control_id
             is_sel = cid == selected
             if geom.shape == "trigger":
@@ -128,14 +137,11 @@ class ControllerTwin:
                 parts.append(_axis_arrow(geom, "x" if cid.endswith("_x") else "y"))
 
         # Stick direction arrows on top (magenta triangle in the input direction).
-        for stick, anchor in STICK_ANCHORS.items():
+        for stick, anchor in stick_anchors.items():
             x, y = self._store.stick_vector(stick)
             parts.append(_arrow(anchor, x, y))
 
-        self._overlay.set_content(
-            f'<svg viewBox="0 0 {VIEWBOX} {VIEWBOX}" xmlns="http://www.w3.org/2000/svg">'
-            f'{"".join(p for p in parts if p)}</svg>'
-        )
+        return "".join(p for p in parts if p)
 
 
 def _colors(pressed: bool, selected: bool) -> tuple[str | None, str | None]:
@@ -158,22 +164,39 @@ def _circle(g: Geom, fill: str, line: str, glow: bool) -> str:
 
 
 def _dpad_triangle(g: Geom, direction: str, fill: str, line: str, glow: bool) -> str:
-    s, cx, cy = g.r, g.cx, g.cy
-    a, b = s * 0.9, s * 0.75
-    if direction == "up":
-        pts = [(cx, cy - s), (cx - a, cy + b), (cx + a, cy + b)]
-    elif direction == "down":
-        pts = [(cx, cy + s), (cx - a, cy - b), (cx + a, cy - b)]
-    elif direction == "left":
-        pts = [(cx - s, cy), (cx + b, cy - a), (cx + b, cy + a)]
-    else:  # right
-        pts = [(cx + s, cy), (cx - b, cy - a), (cx - b, cy + a)]
+    pts = _dpad_points(g, direction)
     points = " ".join(f"{px:.1f},{py:.1f}" for px, py in pts)
     style = f' style="{_GLOW}"' if glow else ""
     return (
         f'<polygon points="{points}" fill="{fill}" stroke="{line}" '
         f'stroke-width="3" stroke-linejoin="round"{style}/>'
     )
+
+
+def _dpad_points(g: Geom, direction: str) -> list[tuple[float, float]]:
+    s, cx, cy = g.r, g.cx, g.cy
+    a, b = s * 0.9, s * 0.75
+    if direction == "up":
+        return [(cx, cy - s), (cx - a, cy + b), (cx + a, cy + b)]
+    if direction == "down":
+        return [(cx, cy + s), (cx - a, cy - b), (cx + a, cy - b)]
+    if direction == "left":
+        return [(cx - s, cy), (cx + b, cy - a), (cx + b, cy + a)]
+    return [(cx + s, cy), (cx - b, cy - a), (cx - b, cy + a)]
+
+
+def _dpad_hit_box(g: Geom, direction: str) -> tuple[float, float, float, float, str]:
+    points = _dpad_points(g, direction)
+    xs = [x for x, _y in points]
+    ys = [y for _x, y in points]
+    left, right = min(xs), max(xs)
+    top, bottom = min(ys), max(ys)
+    width, height = right - left, bottom - top
+    clip_points = " ".join(
+        f"{((x - left) / width) * 100:.2f}% {((y - top) / height) * 100:.2f}%"
+        for x, y in points
+    )
+    return left, top, width, height, f"polygon({clip_points})"
 
 
 def _arrow(anchor: Geom, x: float, y: float) -> str:

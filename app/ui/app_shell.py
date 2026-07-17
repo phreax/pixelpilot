@@ -91,7 +91,9 @@ class GamepadMapperUI:
             with ui.element("div").classes("gm-content"):
                 self._build_main()
                 self._build_bottom()
-        # Timers: one render pump + periodic MIDI-port refresh.
+        # Input diffing runs from the UI timer. The macOS backend itself owns a
+        # GameController helper process so GCController never runs on this timer.
+        ui.timer(1.0 / config.POLL_RATE_HZ, self._poll_input)
         ui.timer(1.0 / config.UI_REFRESH_HZ, self._tick)
         ui.timer(0.1, lambda: self.set_theme(self._theme_mode), once=True)
         self.select_control(control_ids.CONTROL_IDS[4])  # open A Button by default
@@ -109,7 +111,7 @@ class GamepadMapperUI:
             ui.label("MIDI Map Mode").classes("gm-label")
             self._map_toggle = ui.switch(value=False, on_change=lambda e: self.set_map_mode(e.value)).props(
                 'color=purple-14'
-            )
+            ).classes("gm-map-toggle")
             ui.label("Profile").classes("gm-label")
             ui.select(
                 repository.list_profiles(), value=self._profile.name,
@@ -155,6 +157,9 @@ class GamepadMapperUI:
 
     # --- Timer tick -------------------------------------------------------------
 
+    def _poll_input(self) -> None:
+        self._adapter.tick()
+
     def _tick(self) -> None:
         events = self._store.drain()
         if self._learning:
@@ -173,6 +178,7 @@ class GamepadMapperUI:
     def select_control(self, control_id: str) -> None:
         self._selected = control_id
         self._mapping.show(control_id)
+        self._controls.scroll_to(control_id)
 
     def set_map_mode(self, enabled: bool) -> None:
         self._map_mode = bool(enabled)

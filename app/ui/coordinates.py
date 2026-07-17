@@ -61,3 +61,44 @@ STICK_ANCHORS = {
     "left_stick": GEOMS_BY_ID["left_stick_press"],
     "right_stick": GEOMS_BY_ID["right_stick_press"],
 }
+
+# Dark artwork is not a perfect positional duplicate of the light artwork. Keep the
+# light geometry as the source of truth, then override only controls whose dark-theme
+# centers visibly diverge.
+DARK_GEOM_OVERRIDES: dict[str, tuple[float, float, float | None]] = {
+    "button_a": (820, 332, None),
+    "button_b": (758, 395, None),
+    "button_x": (758, 265, None),
+    "button_y": (693, 328, None),
+    "left_stick_x": (226, 315, None),
+    "left_stick_y": (226, 315, None),
+    "left_stick_press": (226, 315, None),
+    "right_stick_x": (621, 477, None),
+    "right_stick_y": (621, 477, None),
+    "right_stick_press": (621, 477, None),
+    "dpad_up": (369, 436, 22),
+    "dpad_down": (368, 525, 22),
+    "dpad_left": (326, 479, 22),
+    "dpad_right": (412, 478, 22),
+    "button_minus": (380, 250, None),
+    "button_home": (497, 246, None),
+    "button_plus": (616, 249, None),
+    "button_utility_1": (433, 314, None),
+    "button_utility_2": (559, 319, None),
+}
+
+
+def dark_geom(geom: Geom) -> Geom:
+    override = DARK_GEOM_OVERRIDES.get(geom.control_id)
+    if override is None:
+        return geom
+    cx, cy, radius = override
+    return Geom(geom.control_id, geom.shape, cx, cy, geom.r if radius is None else radius)
+
+
+DARK_GEOMS: tuple[Geom, ...] = tuple(dark_geom(g) for g in GEOMS)
+DARK_GEOMS_BY_ID: dict[str, Geom] = {g.control_id: g for g in DARK_GEOMS}
+DARK_STICK_ANCHORS = {
+    "left_stick": DARK_GEOMS_BY_ID["left_stick_press"],
+    "right_stick": DARK_GEOMS_BY_ID["right_stick_press"],
+}

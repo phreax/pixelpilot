@@ -4,9 +4,8 @@ Converts each :class:`ControllerEvent` through the active profile's mapping and 
 the result to the open output port. Handles momentary/toggle/continuous modes, per-axis
 rate limiting, duplicate suppression, and graceful failure if the port disappears.
 
-Thread-safety: input events may arrive on the controller polling thread while the UI
-thread swaps profiles/ports, so all shared state is guarded by a single lock. MIDI
-sending happens here, off the render path.
+Thread-safety: input events may arrive while the UI swaps profiles/ports, so all shared
+state is guarded by a single lock. MIDI sending happens here, off the render path.
 """
 
 from __future__ import annotations

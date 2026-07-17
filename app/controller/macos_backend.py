@@ -1,9 +1,10 @@
 """macOS GameController-framework backend (adapted from lovepong's gamepad.py).
 
 Reuses lovepong's approach of polling Apple's GameController framework via pyobjc.
-Under a Cocoa app (NiceGUI native/pywebview) the framework updates controller values
-on the main run loop, so this backend simply reads the latest cached values from the
-poll thread — the most reliable path on macOS.
+NiceGUI native and pywebview split the server and Cocoa window across processes, so
+the app cannot reliably read GCController from its own worker/timer callbacks. This
+backend runs a tiny helper process whose main thread owns an NSRunLoop, polls
+GameController there, and streams normalized snapshots back to the app process.
 
 Unlike lovepong (which collapses input to a few game *actions*), this reads every
 normalized control so the twin and MIDI engine see the full device state.
@@ -15,12 +16,18 @@ physical 8BitDo pad on first hardware run.
 from __future__ import annotations
 
 import logging
+import json
+import os
+import select
+import subprocess
 import sys
 
 from app.controller.adapter import Snapshot
 from app.state.store import ConnectionState
 
 logger = logging.getLogger(__name__)
+_NSDate: object | None = None
+_NSRunLoop: object | None = None
 
 
 def _load_gc_class() -> object | None:
@@ -28,21 +35,46 @@ def _load_gc_class() -> object | None:
         return None
     try:
         import objc
-        from Foundation import NSBundle
+        from Foundation import NSBundle, NSDate, NSRunLoop
+
+        global _NSDate, _NSRunLoop
+        _NSDate = NSDate
+        _NSRunLoop = NSRunLoop
 
         bundle = NSBundle.bundleWithPath_(
             "/System/Library/Frameworks/GameController.framework"
         )
         if bundle is None or not bundle.load():
             return None
-        return objc.lookUpClass("GCController")
+        gc_class = objc.lookUpClass("GCController")
+        try:
+            gc_class.setShouldMonitorBackgroundEvents_(True)
+        except Exception:
+            pass
+        try:
+            gc_class.startWirelessControllerDiscoveryWithCompletionHandler_(None)
+        except Exception:
+            pass
+        return gc_class
     except Exception:
         return None
+
+
+def _pump_run_loop(seconds: float = 0.001) -> None:
+    if _NSDate is None or _NSRunLoop is None:
+        return
+    try:
+        run_loop = _NSRunLoop.currentRunLoop()
+        deadline = _NSDate.dateWithTimeIntervalSinceNow_(seconds)
+        run_loop.runUntilDate_(deadline)
+    except Exception:
+        pass
 
 
 def _controllers(gc_class: object | None) -> list[object]:
     if gc_class is None:
         return []
+    _pump_run_loop()
     try:
         return list(gc_class.controllers())
     except Exception:
@@ -80,80 +112,100 @@ def _button(gamepad: object, method: str) -> float:
 
 
 class MacOSGameControllerBackend:
-    """Poll the first connected macOS-recognized controller for all controls."""
+    """Poll the first macOS-recognized controller via a GameController helper."""
 
     def __init__(self) -> None:
-        self._gc_class = _load_gc_class()
-        self._configured = False
-        self._last_names: list[str] | None = None
+        self._process: subprocess.Popen[bytes] | None = None
+        self._stdout_buffer = b""
+        self._connection = ConnectionState(connected=False)
+        self._snapshot: Snapshot | None = None
 
     def available(self) -> bool:
-        return bool(_controllers(self._gc_class))
+        return sys.platform == "darwin" and self._process is not None and self._process.poll() is None
 
     def reconnect(self) -> None:
-        if self._gc_class is None:
-            self._gc_class = _load_gc_class()
-        if self._gc_class is None:
-            logger.debug("GameController framework not available")
+        if sys.platform != "darwin":
             return
-        controllers = _controllers(self._gc_class)
-        names = [str(_call(c, "vendorName")) for c in controllers]
-        if names != self._last_names:  # only log when the set changes (no spam)
-            self._last_names = names
-            logger.info("GameController: %d controller(s): %s", len(controllers), names)
-            for c in controllers:
-                logger.info(
-                    "  profiles: extendedGamepad=%s micro=%s",
-                    _call(c, "extendedGamepad") is not None,
-                    _call(c, "microGamepad") is not None,
-                )
+        if self._process is not None and self._process.poll() is None:
+            self._drain_messages()
+            return
+        self.close()
+        env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+        self._process = subprocess.Popen(
+            [sys.executable, "-u", "-m", "app.controller.macos_backend", "--worker"],
+            cwd=str(os.getcwd()),
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            bufsize=0,
+        )
+        logger.info("GameController helper started pid=%s", self._process.pid)
 
     def describe(self) -> ConnectionState:
-        controllers = _controllers(self._gc_class)
-        if not controllers:
-            return ConnectionState(connected=False)
-        name = _call(controllers[0], "vendorName") or "macOS Game Controller"
-        battery = self._battery(controllers[0])
-        return ConnectionState(connected=True, controller_name=str(name), battery_level=battery)
+        self._drain_messages()
+        return self._connection
 
     def poll(self) -> Snapshot | None:
-        controllers = _controllers(self._gc_class)
-        if not controllers:
-            return None
-        gamepad = _call(controllers[0], "extendedGamepad")
-        if gamepad is None:
-            return None
-
-        # Apple thumbstick/dpad axes are already y-up positive; keep +y = up.
-        snap: Snapshot = {
-            "left_stick_x": _axis(gamepad, "leftThumbstick", "xAxis"),
-            "left_stick_y": _axis(gamepad, "leftThumbstick", "yAxis"),
-            "right_stick_x": _axis(gamepad, "rightThumbstick", "xAxis"),
-            "right_stick_y": _axis(gamepad, "rightThumbstick", "yAxis"),
-            "left_trigger": _button(gamepad, "leftTrigger"),
-            "right_trigger": _button(gamepad, "rightTrigger"),
-            "button_a": _button(gamepad, "buttonA"),
-            "button_b": _button(gamepad, "buttonB"),
-            "button_x": _button(gamepad, "buttonX"),
-            "button_y": _button(gamepad, "buttonY"),
-            "left_shoulder": _button(gamepad, "leftShoulder"),
-            "right_shoulder": _button(gamepad, "rightShoulder"),
-            "left_stick_press": _button(gamepad, "leftThumbstickButton"),
-            "right_stick_press": _button(gamepad, "rightThumbstickButton"),
-            "button_plus": _button(gamepad, "buttonMenu"),      # Plus / Start
-            "button_minus": _button(gamepad, "buttonOptions"),  # Minus / Select
-            "button_home": _button(gamepad, "buttonHome"),
-        }
-        # D-pad exposes both discrete buttons and an axis pair; prefer buttons.
-        dpad = _call(gamepad, "dpad")
-        snap["dpad_up"] = _button(dpad, "up") if dpad else 0.0
-        snap["dpad_down"] = _button(dpad, "down") if dpad else 0.0
-        snap["dpad_left"] = _button(dpad, "left") if dpad else 0.0
-        snap["dpad_right"] = _button(dpad, "right") if dpad else 0.0
-        return snap
+        self._drain_messages()
+        return self._snapshot if self._connection.connected else None
 
     def close(self) -> None:
-        pass
+        if self._process is not None:
+            if self._process.poll() is None:
+                self._process.terminate()
+                try:
+                    self._process.wait(timeout=0.5)
+                except subprocess.TimeoutExpired:
+                    self._process.kill()
+                    self._process.wait(timeout=0.5)
+        self._process = None
+        self._stdout_buffer = b""
+        self._connection = ConnectionState(connected=False)
+        self._snapshot = None
+
+    def _drain_messages(self) -> None:
+        if self._process is None or self._process.stdout is None:
+            return
+        stdout = self._process.stdout
+        fd = stdout.fileno()
+        while True:
+            ready, _, _ = select.select([fd], [], [], 0)
+            if not ready:
+                return
+            try:
+                chunk = os.read(fd, 65536)
+            except BlockingIOError:
+                return
+            if not chunk:
+                return
+            self._stdout_buffer += chunk
+            while b"\n" in self._stdout_buffer:
+                line, self._stdout_buffer = self._stdout_buffer.split(b"\n", 1)
+                self._handle_message_line(line)
+
+    def _handle_message_line(self, line: bytes) -> None:
+        if not line:
+            return
+        try:
+            message = json.loads(line.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return
+        kind = message.get("kind")
+        payload = message.get("payload")
+        if kind == "connection":
+            data = payload if isinstance(payload, dict) else {}
+            self._connection = ConnectionState(
+                connected=bool(data.get("connected")),
+                controller_name=data.get("controller_name"),
+                battery_level=data.get("battery_level"),
+            )
+            if not self._connection.connected:
+                self._snapshot = None
+        elif kind == "snapshot":
+            try:
+                self._snapshot = dict(payload)  # type: ignore[arg-type]
+            except (TypeError, ValueError):
+                pass
 
     @staticmethod
     def _battery(controller: object) -> float | None:
@@ -163,3 +215,86 @@ class MacOSGameControllerBackend:
             return float(level) if level is not None else None
         except Exception:
             return None
+
+
+def _game_controller_worker() -> None:
+    gc_class = _load_gc_class()
+    if gc_class is None:
+        _emit_message("connection", {"connected": False})
+        return
+
+    last_connection: dict[str, object] | None = None
+    while True:
+        _pump_run_loop(0.004)
+        controllers = _controllers(gc_class)
+        connection = _connection_payload(controllers)
+        if connection != last_connection:
+            last_connection = connection
+            _emit_message("connection", connection)
+
+        snapshot = _snapshot_for(controllers)
+        if snapshot is not None:
+            _emit_message("snapshot", snapshot)
+
+
+def _connection_payload(controllers: list[object]) -> dict[str, object]:
+    if not controllers:
+        return {"connected": False}
+    controller = controllers[0]
+    return {
+        "connected": True,
+        "controller_name": str(_call(controller, "vendorName") or "macOS Game Controller"),
+        "battery_level": MacOSGameControllerBackend._battery(controller),
+    }
+
+
+def _snapshot_for(controllers: list[object]) -> Snapshot | None:
+    if not controllers:
+        return None
+    gamepad = _call(controllers[0], "extendedGamepad")
+    if gamepad is None:
+        return None
+
+    # Apple thumbstick/dpad axes are already y-up positive; keep +y = up.
+    snap: Snapshot = {
+        "left_stick_x": _axis(gamepad, "leftThumbstick", "xAxis"),
+        "left_stick_y": _axis(gamepad, "leftThumbstick", "yAxis"),
+        "right_stick_x": _axis(gamepad, "rightThumbstick", "xAxis"),
+        "right_stick_y": _axis(gamepad, "rightThumbstick", "yAxis"),
+        "left_trigger": _button(gamepad, "leftTrigger"),
+        "right_trigger": _button(gamepad, "rightTrigger"),
+        "button_a": _button(gamepad, "buttonA"),
+        "button_b": _button(gamepad, "buttonB"),
+        "button_x": _button(gamepad, "buttonX"),
+        "button_y": _button(gamepad, "buttonY"),
+        "left_shoulder": _button(gamepad, "leftShoulder"),
+        "right_shoulder": _button(gamepad, "rightShoulder"),
+        "left_stick_press": _button(gamepad, "leftThumbstickButton"),
+        "right_stick_press": _button(gamepad, "rightThumbstickButton"),
+        "button_plus": _button(gamepad, "buttonMenu"),      # Plus / Start
+        "button_minus": _button(gamepad, "buttonOptions"),  # Minus / Select
+        "button_home": _button(gamepad, "buttonHome"),
+    }
+    # D-pad exposes both discrete buttons and an axis pair; prefer buttons.
+    dpad = _call(gamepad, "dpad")
+    snap["dpad_up"] = _button(dpad, "up") if dpad else 0.0
+    snap["dpad_down"] = _button(dpad, "down") if dpad else 0.0
+    snap["dpad_left"] = _button(dpad, "left") if dpad else 0.0
+    snap["dpad_right"] = _button(dpad, "right") if dpad else 0.0
+    return snap
+
+
+def _emit_message(kind: str, payload: object) -> None:
+    try:
+        print(json.dumps({"kind": kind, "payload": payload}, separators=(",", ":")), flush=True)
+    except BrokenPipeError:
+        raise SystemExit(0)
+
+
+def _main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] == "--worker":
+        _game_controller_worker()
+
+
+if __name__ == "__main__":
+    _main()

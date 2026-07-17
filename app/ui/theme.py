@@ -145,24 +145,79 @@ def global_css() -> str:
       .gm-twin-wrap {{ flex: 1; min-height: 0; width: 100%; container-type: size;
         display: flex; align-items: center; justify-content: center; }}
       .gm-stage {{ position: relative;
-        width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); }}
+        width: min(100cqw, 100cqh); height: min(100cqw, 100cqh);
+        --gm-overlay-y: 0%;
+        --gm-overlay-scale: 1;
+      }}
       .gm-stage img.gm-base {{ position: absolute; inset: 0; width: 100%; height: 100%;
         object-fit: contain; -webkit-user-drag: none; user-select: none;
+        z-index: 0;
         transition: opacity .2s ease, filter .2s ease;
         /* Soft edges so the artwork's backdrop blends into the app background. */
-        -webkit-mask-image: radial-gradient(ellipse 82% 82% at 50% 47%, #000 70%, transparent 100%);
-        mask-image: radial-gradient(ellipse 82% 82% at 50% 47%, #000 70%, transparent 100%); }}
+        -webkit-mask-image:
+          linear-gradient(to bottom, transparent 0%, #000 7%, #000 90%, transparent 100%),
+          linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%),
+          radial-gradient(ellipse 78% 74% at 50% 43%, #000 62%, transparent 100%);
+        -webkit-mask-composite: source-in, source-in;
+        mask-image:
+          linear-gradient(to bottom, transparent 0%, #000 7%, #000 90%, transparent 100%),
+          linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%),
+          radial-gradient(ellipse 78% 74% at 50% 43%, #000 62%, transparent 100%);
+        mask-composite: intersect; }}
       .gm-base-dark {{ display: none; }}
       :root[data-theme="dark"] .gm-base-light {{ display: none; }}
-      :root[data-theme="dark"] .gm-base-dark {{ display: block; }}
+      :root[data-theme="dark"] .gm-base-dark {{
+        display: block;
+        transform: translateY(-2.2%) scale(.988);
+        opacity: .96;
+        filter: saturate(.96) contrast(.98);
+      }}
+      :root[data-theme="dark"] .gm-stage {{
+        --gm-overlay-y: -2.2%;
+        --gm-overlay-scale: .988;
+      }}
+      :root[data-theme="dark"] .gm-stage::after {{
+        content: ""; position: absolute; inset: 0; pointer-events: none;
+        z-index: 1;
+        background:
+          radial-gradient(ellipse 78% 72% at 50% 43%,
+            transparent 58%,
+            rgba(17,18,24,.32) 78%,
+            var(--app-bg) 100%);
+      }}
       .gm-stage.disconnected img.gm-base {{ opacity: .35; filter: grayscale(.4); }}
-      .gm-overlay {{ position: absolute; inset: 0; pointer-events: none; }}
+      .gm-overlay, .gm-hit-layer {{
+        position: absolute; inset: 0;
+        transform: translateY(var(--gm-overlay-y)) scale(var(--gm-overlay-scale));
+        transform-origin: 50% 50%;
+      }}
+      .gm-overlay {{ pointer-events: none; z-index: 2; }}
       .gm-overlay svg {{ width: 100%; height: 100%; }}
+      .gm-svg-dark {{ display: none; }}
+      :root[data-theme="dark"] .gm-svg-light {{ display: none; }}
+      :root[data-theme="dark"] .gm-svg-dark {{ display: block; }}
+      .gm-hit-layer {{ z-index: 3; pointer-events: none; }}
+      .gm-hit-layer-dark {{ display: none; }}
+      :root[data-theme="dark"] .gm-hit-layer-light {{ display: none; }}
+      :root[data-theme="dark"] .gm-hit-layer-dark {{ display: block; }}
       .gm-hit {{ position: absolute; pointer-events: none; z-index: 3; }}
       .gm-stage.map-mode .gm-hit {{ pointer-events: auto; }}
-      .gm-stage.map-mode .gm-hit {{ border: 2px solid transparent; }}
+      .gm-stage.map-mode .gm-hit {{ border: 0; }}
       .gm-stage.map-mode .gm-hit:hover {{ background: rgba(124,77,255,.22);
-        border-color: rgba(124,77,255,.5); }}
+        filter: drop-shadow(0 0 8px rgba(124,77,255,.45)); }}
+
+      /* Force Quasar's switch internals to the app's purple, including dark mode. */
+      .gm-map-toggle .q-toggle__inner--truthy,
+      .gm-map-toggle .q-toggle__inner--truthy .q-toggle__track,
+      .gm-map-toggle .q-toggle__inner--truthy .q-toggle__thumb {{
+        color: var(--purple-500) !important;
+      }}
+      .gm-map-toggle .q-toggle__inner--truthy .q-toggle__track {{
+        opacity: .34;
+      }}
+      .gm-map-toggle .q-toggle__inner--truthy .q-toggle__thumb::after {{
+        background: var(--purple-500) !important;
+      }}
 
       /* --- Segmented / buttons / steppers --- */
       .gm-seg {{ display: flex; background: var(--surface); border: 1px solid var(--border);
