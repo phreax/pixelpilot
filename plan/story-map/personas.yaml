@@ -1,0 +1,19 @@
+# Personas for Gamepad MIDI Mapper (derived from PRD §3)
+personas:
+  - id: vj-artist
+    name: VJ / Projection-Mapping Artist
+    description: >
+      Runs Resolume/MadMapper/TouchDesigner live. Wants a tactile, wireless
+      controller to drive visual parameters via MIDI without patching hardware.
+
+  - id: live-musician
+    name: Musician / Live Performer
+    description: >
+      Uses Ableton Live on stage. Wants a cheap, pocketable gamepad as an
+      expressive MIDI controller for CCs and note triggers.
+
+  - id: creative-dev
+    name: Creative Developer / Technologist
+    description: >
+      Builds interactive installations. Wants a reliable normalized bridge from a
+      Bluetooth gamepad to MIDI, with editable, savable mappings.

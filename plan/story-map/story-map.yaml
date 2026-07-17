@@ -1,0 +1,10 @@
+# Story map backbone for the Gamepad MIDI Mapper MVP.
+id: gamepad-midi-mapper
+name: Gamepad MIDI Mapper
+description: Bridge a generic 8BitDo-style gamepad to MIDI with a live digital twin (macOS).
+owner: michael
+domain: creative-tools / live-performance
+personas: [vj-artist, live-musician, creative-dev]
+userJourneys:
+  - map-gamepad-to-midi
+reference_prd: specs/gamepad-midi-mapper-prd.md

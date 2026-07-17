@@ -1,0 +1,68 @@
+# Primary user journey (derived from PRD). Format: UserJourney > Step > UserStory.
+id: map-gamepad-to-midi
+name: Map a gamepad to MIDI for a live set
+description: >
+  From launching the app to performing, a user connects a gamepad, routes MIDI,
+  visually maps controls, saves a profile, and recovers gracefully from drops.
+personas: [vj-artist, live-musician, creative-dev]
+
+steps:
+  - id: connect
+    name: Connect the controller
+    userStories:
+      - id: see-connection
+        story: "As a performer, I want the app to detect and show my gamepad, so that I know it is ready."
+        painPoint: { impact: 8, frequency: 9 }
+        functionalRequirements:
+          - "Given a supported controller is present, should show it as Connected with a green indicator."
+          - "Given no controller, should show 'No Controller' and keep mappings editable."
+
+  - id: route-midi
+    name: Route MIDI output
+    userStories:
+      - id: pick-output
+        story: "As a performer, I want to pick a MIDI output port, so that messages reach my software."
+        painPoint: { impact: 9, frequency: 7 }
+        functionalRequirements:
+          - "Given available MIDI ports, should list them and persist the selection."
+          - "Given no MIDI output, should disable sending but keep input visualization active."
+
+  - id: see-input
+    name: See live input on the twin
+    userStories:
+      - id: live-feedback
+        story: "As a performer, I want live input shown on a controller twin, so that I trust what the app sees."
+        painPoint: { impact: 7, frequency: 10 }
+        functionalRequirements:
+          - "Given a button press, should highlight the matching control in magenta within 50 ms."
+          - "Given stick movement, should show a direction triangle scaled by magnitude, hidden inside the dead zone."
+          - "Given trigger depth, should show proportional magenta fill."
+
+  - id: map-visually
+    name: Map controls visually
+    userStories:
+      - id: edit-mapping
+        story: "As a user, I want to enable Map Mode and edit a control's MIDI, so that I customize my rig."
+        painPoint: { impact: 8, frequency: 6 }
+        functionalRequirements:
+          - "Given Map Mode on, should outline the selected control in purple and open it in the inspector."
+          - "Given an edited channel/number/range/mode, should take effect live without restart."
+
+  - id: profiles
+    name: Save and switch profiles
+    userStories:
+      - id: persist-profiles
+        story: "As a user, I want reusable profiles, so that my mappings persist and switch per gig."
+        painPoint: { impact: 7, frequency: 5 }
+        functionalRequirements:
+          - "Given a mapping change, should auto-save the active profile atomically."
+          - "Given a malformed profile, should fall back to defaults without crashing and preserve the bad file."
+
+  - id: perform
+    name: Perform and recover
+    userStories:
+      - id: robust-live
+        story: "As a performer, I want disconnects to not crash the app, so that a live set survives glitches."
+        painPoint: { impact: 10, frequency: 4 }
+        functionalRequirements:
+          - "Given a controller or MIDI disconnect, should not crash and should auto-reconnect in the background."
