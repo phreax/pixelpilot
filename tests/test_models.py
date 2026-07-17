@@ -49,3 +49,23 @@ def test_profile_from_dict_drops_unknown_controls():
     profile = Profile.from_dict(data)
     assert "button_a" in profile.mappings
     assert "not_a_control" not in profile.mappings
+
+
+def test_axis_mapping_from_dict_normalizes_to_continuous_cc():
+    mapping = MidiMapping.from_dict(
+        "left_stick_x",
+        {"message_type": "note", "mode": "toggle", "number": 60},
+    )
+
+    assert mapping.message_type == "cc"
+    assert mapping.mode == "continuous"
+
+
+def test_trigger_mapping_from_dict_preserves_button_modes():
+    mapping = MidiMapping.from_dict(
+        "left_trigger",
+        {"message_type": "note", "mode": "toggle", "number": 60},
+    )
+
+    assert mapping.message_type == "note"
+    assert mapping.mode == "toggle"

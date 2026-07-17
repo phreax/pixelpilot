@@ -1,4 +1,4 @@
-# Personas for Gamepad MIDI Mapper (derived from PRD §3)
+# Personas for PixelPilot (derived from PRD §3)
 personas:
   - id: vj-artist
     name: VJ / Projection-Mapping Artist

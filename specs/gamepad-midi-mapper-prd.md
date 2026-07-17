@@ -1,6 +1,6 @@
-# Product Requirements Document — Gamepad MIDI Mapper
+# Product Requirements Document — PixelPilot
 
-**Working title:** Gamepad MIDI Mapper  
+**Working title:** PixelPilot
 **Platform:** Native desktop app  
 **Primary stack:** Python + NiceGUI  
 **Status:** MVP specification  
@@ -10,7 +10,7 @@
 
 ## 1. Product Summary
 
-Gamepad MIDI Mapper is a small native desktop application for connecting a generic 8BitDo-style gamepad, visualizing its input state in real time, and mapping every controller input to MIDI messages.
+PixelPilot is a small native desktop application for connecting a generic 8BitDo-style gamepad, visualizing its input state in real time, and mapping every controller input to MIDI messages.
 
 The app presents a large digital twin of the connected controller. Physical input is immediately reflected on the digital twin using magenta overlays and directional indicators. A dedicated **MIDI Map Mode** allows the user to select any control visually and change its MIDI message type, channel, controller number, value range, and behavior.
 
@@ -829,7 +829,7 @@ Profiles are stored locally as JSON.
 Recommended location:
 
 ```text
-~/.gamepad-midi-mapper/profiles/
+~/.pixelpilot/profiles/
 ```
 
 Example:

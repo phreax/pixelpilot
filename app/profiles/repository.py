@@ -16,7 +16,7 @@ from pathlib import Path
 from app.config import PROFILES_DIR
 from app.controller import control_ids
 from app.profiles.defaults import default_mapping, default_profile
-from app.profiles.models import Profile
+from app.profiles.models import Profile, normalize_profile
 
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._ -]")
 
@@ -33,7 +33,7 @@ def _backfill(profile: Profile) -> Profile:
     """Ensure every known control has a mapping."""
     for cid in control_ids.CONTROL_IDS:
         profile.mappings.setdefault(cid, default_mapping(cid))
-    return profile
+    return normalize_profile(profile)
 
 
 def save_profile(profile: Profile, profiles_dir: Path = PROFILES_DIR) -> Path:

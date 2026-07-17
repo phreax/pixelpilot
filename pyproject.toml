@@ -1,8 +1,22 @@
 [project]
-name = "gamepad-midi-mapper"
+name = "pixelpilot"
 version = "0.1.0"
-description = "Map a generic 8BitDo-style gamepad to MIDI, with a live NiceGUI digital twin (macOS)."
+description = "Map a generic 8BitDo-style gamepad to MIDI with a live NiceGUI digital twin (macOS)."
+readme = "README.md"
 requires-python = ">=3.12"
+license = { file = "LICENSE" }
+authors = [{ name = "Michael Thomas" }]
+keywords = ["midi", "gamepad", "controller", "nicegui", "macos", "creative-coding"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: MacOS X",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Sound/Audio :: MIDI",
+]
 dependencies = [
     "nicegui>=2.0",
     "pywebview>=5.0",        # NiceGUI native desktop window
@@ -17,7 +31,7 @@ dependencies = [
 dev = ["pytest>=8.0"]
 
 [project.scripts]
-gamepad-midi-mapper = "app.main:main"
+pixelpilot = "app.main:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

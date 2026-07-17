@@ -67,3 +67,35 @@ def test_backend_clears_snapshot_on_disconnect():
 
     assert backend.poll() is None
     assert not backend.describe().connected
+
+
+def test_backend_drain_coalesces_stale_snapshot_lines(monkeypatch):
+    class FakeStdout:
+        @staticmethod
+        def fileno() -> int:
+            return 7
+
+    class FakeProcess:
+        stdout = FakeStdout()
+
+        @staticmethod
+        def poll() -> None:
+            return None
+
+    chunks = [
+        b'{"kind":"snapshot","payload":{"button_a":0.0}}\n'
+        b'{"kind":"snapshot","payload":{"button_a":1.0}}\n',
+        b"",
+    ]
+    select_results = [[7], []]
+
+    backend = macos_backend.MacOSGameControllerBackend()
+    backend._process = FakeProcess()  # type: ignore[assignment]
+    handled: list[bytes] = []
+    monkeypatch.setattr(macos_backend.select, "select", lambda *_args: (select_results.pop(0), [], []))
+    monkeypatch.setattr(macos_backend.os, "read", lambda *_args: chunks.pop(0))
+    monkeypatch.setattr(backend, "_handle_message_line", handled.append)
+
+    backend._drain_messages()
+
+    assert handled == [b'{"kind":"snapshot","payload":{"button_a":1.0}}']

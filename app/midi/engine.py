@@ -19,7 +19,7 @@ from app.config import AXIS_MAX_MSGS_PER_SEC
 from app.controller.events import ControllerEvent
 from app.midi import ports, transform
 from app.midi.ports import MidiOut
-from app.profiles.models import MidiMapping, Profile
+from app.profiles.models import MidiMapping, Profile, normalize_mapping, normalize_profile
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,7 @@ class MidiEngine:
         self._toggle_on: dict[str, bool] = {}
         self._last_value: dict[str, int] = {}
         self._last_sent_at: dict[str, float] = {}
+        self._digital_pressed: dict[str, bool] = {}
 
     # --- Port management --------------------------------------------------------
 
@@ -72,18 +73,21 @@ class MidiEngine:
     def set_profile(self, profile: Profile) -> None:
         """Swap the active profile and reset per-control runtime state (PRD §24)."""
         with self._lock:
-            self._profile = profile
+            self._profile = normalize_profile(profile)
             self._toggle_on.clear()
             self._last_value.clear()
             self._last_sent_at.clear()
+            self._digital_pressed.clear()
 
     def update_mapping(self, mapping: MidiMapping) -> None:
         """Apply a live edit; take effect without restart (PRD §32.12)."""
         with self._lock:
+            mapping = normalize_mapping(mapping)
             if self._profile is not None:
                 self._profile.mappings[mapping.control_id] = mapping
                 self._toggle_on.pop(mapping.control_id, None)
                 self._last_value.pop(mapping.control_id, None)
+                self._digital_pressed.pop(mapping.control_id, None)
 
     # --- Event handling ---------------------------------------------------------
 
@@ -116,8 +120,9 @@ class MidiEngine:
                 return int(mapping.maximum if state else mapping.minimum)
             return transform.button_to_midi(pressed, mapping)
 
-        # Analog: axis or trigger.
         if event.event_type == "trigger":
+            if mapping.mode != "continuous":
+                return self._resolve_threshold_locked(event, mapping)
             value = transform.trigger_to_midi(event.value, mapping)
         else:
             value = transform.axis_to_midi(event.value, mapping)
@@ -127,6 +132,22 @@ class MidiEngine:
         if self._rate_limited_locked(cid):
             return None
         return value
+
+    def _resolve_threshold_locked(
+        self, event: ControllerEvent, mapping: MidiMapping
+    ) -> int | None:
+        cid = event.control_id
+        pressed = event.value >= 0.5
+        if self._digital_pressed.get(cid, False) == pressed:
+            return None
+        self._digital_pressed[cid] = pressed
+        if mapping.mode == "toggle":
+            if not pressed:
+                return None
+            state = not self._toggle_on.get(cid, False)
+            self._toggle_on[cid] = state
+            return int(mapping.maximum if state else mapping.minimum)
+        return transform.button_to_midi(pressed, mapping)
 
     def _rate_limited_locked(self, control_id: str) -> bool:
         now = monotonic()

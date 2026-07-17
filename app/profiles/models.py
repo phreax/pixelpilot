@@ -10,7 +10,6 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
-from app.config import DEFAULT_DEADZONE
 from app.controller import control_ids
 
 MessageType = Literal["cc", "note"]
@@ -48,7 +47,7 @@ class MidiMapping:
         ):
             if key in data and data[key] is not None:
                 setattr(base, key, data[key])
-        return base
+        return normalize_mapping(base)
 
 
 @dataclass(slots=True)
@@ -85,3 +84,28 @@ class Profile:
             midi_output=data.get("midi_output"),
             mappings=mappings,
         )
+
+
+def normalize_mapping(mapping: MidiMapping) -> MidiMapping:
+    """Clamp mode/type combinations to what each control kind can actually emit."""
+    control = control_ids.CONTROLS_BY_ID.get(mapping.control_id)
+    if control is None:
+        return mapping
+    if control.kind == "axis":
+        mapping.message_type = "cc"
+        mapping.mode = "continuous"
+    elif control.kind == "trigger":
+        if mapping.mode not in ("continuous", "momentary", "toggle"):
+            mapping.mode = "continuous"
+        if mapping.mode == "continuous":
+            mapping.message_type = "cc"
+    else:
+        if mapping.mode == "continuous":
+            mapping.mode = "momentary"
+    return mapping
+
+
+def normalize_profile(profile: Profile) -> Profile:
+    for mapping in profile.mappings.values():
+        normalize_mapping(mapping)
+    return profile

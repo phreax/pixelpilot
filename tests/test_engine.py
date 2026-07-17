@@ -85,3 +85,26 @@ def test_profile_change_resets_toggle_state():
     engine.update_mapping(MidiMapping("button_a", "cc", number=20, mode="toggle"))
     engine.handle_event(ControllerEvent("button_a", "button", 1.0, pressed=True))  # on again
     assert [m.value for m in port.sent] == [127, 127]
+
+
+def test_momentary_trigger_sends_only_threshold_edges():
+    engine, port = engine_with_port()
+    engine.update_mapping(MidiMapping("left_trigger", "cc", number=32, mode="momentary"))
+
+    engine.handle_event(ControllerEvent("left_trigger", "trigger", 0.1))
+    engine.handle_event(ControllerEvent("left_trigger", "trigger", 0.7))
+    engine.handle_event(ControllerEvent("left_trigger", "trigger", 0.9))
+    engine.handle_event(ControllerEvent("left_trigger", "trigger", 0.2))
+
+    assert [m.value for m in port.sent] == [127, 0]
+
+
+def test_toggle_trigger_flips_only_on_threshold_press():
+    engine, port = engine_with_port()
+    engine.update_mapping(MidiMapping("right_trigger", "cc", number=33, mode="toggle"))
+
+    engine.handle_event(ControllerEvent("right_trigger", "trigger", 0.8))
+    engine.handle_event(ControllerEvent("right_trigger", "trigger", 0.2))
+    engine.handle_event(ControllerEvent("right_trigger", "trigger", 0.9))
+
+    assert [m.value for m in port.sent] == [127, 0]

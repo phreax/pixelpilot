@@ -10,17 +10,17 @@ from pathlib import Path
 
 # --- Filesystem -----------------------------------------------------------------
 
-APP_NAME = "Gamepad MIDI Mapper"
+APP_NAME = "PixelPilot"
 
 # The app creates its own virtual MIDI source with this name; other software
 # (MadMapper, Resolume, Ableton, …) subscribes to it as a MIDI input (PRD §33).
-VIRTUAL_PORT_NAME = "Gamepad MIDI Mapper"
+VIRTUAL_PORT_NAME = "PixelPilot"
 
 # Bundled, read-only assets shipped with the app (PRD §5).
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 
 # User data lives outside the repo so profiles survive reinstalls (PRD §21).
-USER_DATA_DIR = Path.home() / ".gamepad-midi-mapper"
+USER_DATA_DIR = Path.home() / ".pixelpilot"
 PROFILES_DIR = USER_DATA_DIR / "profiles"
 SETTINGS_PATH = USER_DATA_DIR / "settings.json"
 

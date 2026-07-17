@@ -1,6 +1,6 @@
 ---
 name: aidd-stack
-description: Tech stack guidance for Python 3.12 + NiceGUI desktop apps (Gamepad MIDI Mapper). Use when implementing features, choosing architecture patterns, or working with this technology stack.
+description: Tech stack guidance for Python 3.12 + NiceGUI desktop apps (PixelPilot). Use when implementing features, choosing architecture patterns, or working with this technology stack.
 ---
 
 # Tech Stack

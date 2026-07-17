@@ -1,4 +1,4 @@
-# Gamepad MIDI Mapper — runtime + dev dependencies (Python 3.12+, macOS-first)
+# PixelPilot — runtime + dev dependencies (Python 3.12+, macOS-first)
 
 # --- Runtime ---
 nicegui>=2.0            # native desktop UI

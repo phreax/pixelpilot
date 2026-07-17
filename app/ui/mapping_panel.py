@@ -13,7 +13,7 @@ from collections.abc import Callable
 from nicegui import ui
 
 from app.controller import control_ids
-from app.profiles.models import MidiMapping
+from app.profiles.models import MidiMapping, normalize_mapping
 
 _CONTROL_OPTIONS = {c.control_id: c.label for c in control_ids.CONTROLS}
 
@@ -61,6 +61,8 @@ class MappingPanel:
     def _render(self, control_id: str, m: MidiMapping) -> None:
         control = control_ids.get_control(control_id)
         analog = control.kind in ("axis", "trigger")
+        axis = control.kind == "axis"
+        trigger = control.kind == "trigger"
 
         # Control selector (dropdown with magenta dot).
         with ui.row().classes("items-center gap-2 w-full no-wrap"):
@@ -70,16 +72,31 @@ class MappingPanel:
                 on_change=lambda e: self._on_select(e.value),
             ).props("outlined dense options-dense").classes("flex-grow")
 
-        # Message type segmented control.
-        self._segmented(m)
+        if axis:
+            ui.select({"cc": "CC"}, value="cc", label="Message Type").props(
+                "outlined dense"
+            ).classes("w-full")
+        else:
+            self._segmented(m)
 
         self._stepper("Channel", m.channel, 1, 16, lambda v: self._set(m, "channel", int(v)))
         number_label = "Note Number" if m.message_type == "note" else "CC Number"
         self._stepper(number_label, m.number, 0, 127, lambda v: self._set(m, "number", int(v)))
 
-        if analog:
+        if axis:
             ui.select(
                 {"continuous": "Continuous"}, value="continuous", label="Mode",
+            ).props("outlined dense").classes("w-full")
+        elif trigger:
+            ui.select(
+                {
+                    "continuous": "Continuous",
+                    "momentary": "Momentary",
+                    "toggle": "Toggle",
+                },
+                value=m.mode,
+                label="Mode",
+                on_change=lambda e: self._set(m, "mode", e.value),
             ).props("outlined dense").classes("w-full")
         else:
             ui.select(
@@ -127,6 +144,7 @@ class MappingPanel:
 
     def _toggle_type(self, m: MidiMapping, _event) -> None:
         m.message_type = "note" if m.message_type == "cc" else "cc"
+        normalize_mapping(m)
         self._on_change(m)
         self.show(m.control_id)  # re-render label + segment state
 
@@ -143,4 +161,7 @@ class MappingPanel:
 
     def _set(self, m: MidiMapping, attr: str, value) -> None:
         setattr(m, attr, value)
+        normalize_mapping(m)
         self._on_change(m)
+        if attr in {"message_type", "mode"}:
+            self.show(m.control_id)

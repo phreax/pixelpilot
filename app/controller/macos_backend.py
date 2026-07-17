@@ -168,19 +168,32 @@ class MacOSGameControllerBackend:
             return
         stdout = self._process.stdout
         fd = stdout.fileno()
+        pending_snapshot: bytes | None = None
         while True:
             ready, _, _ = select.select([fd], [], [], 0)
             if not ready:
+                if pending_snapshot is not None:
+                    self._handle_message_line(pending_snapshot)
                 return
             try:
                 chunk = os.read(fd, 65536)
             except BlockingIOError:
+                if pending_snapshot is not None:
+                    self._handle_message_line(pending_snapshot)
                 return
             if not chunk:
+                if pending_snapshot is not None:
+                    self._handle_message_line(pending_snapshot)
                 return
             self._stdout_buffer += chunk
             while b"\n" in self._stdout_buffer:
                 line, self._stdout_buffer = self._stdout_buffer.split(b"\n", 1)
+                if _is_snapshot_line(line):
+                    pending_snapshot = line
+                    continue
+                if pending_snapshot is not None:
+                    self._handle_message_line(pending_snapshot)
+                    pending_snapshot = None
                 self._handle_message_line(line)
 
     def _handle_message_line(self, line: bytes) -> None:
@@ -224,6 +237,7 @@ def _game_controller_worker() -> None:
         return
 
     last_connection: dict[str, object] | None = None
+    last_snapshot: Snapshot | None = None
     while True:
         _pump_run_loop(0.004)
         controllers = _controllers(gc_class)
@@ -233,8 +247,15 @@ def _game_controller_worker() -> None:
             _emit_message("connection", connection)
 
         snapshot = _snapshot_for(controllers)
-        if snapshot is not None:
+        if snapshot is not None and snapshot != last_snapshot:
+            last_snapshot = snapshot
             _emit_message("snapshot", snapshot)
+        elif snapshot is None:
+            last_snapshot = None
+
+
+def _is_snapshot_line(line: bytes) -> bool:
+    return b'"kind":"snapshot"' in line or b'"kind": "snapshot"' in line
 
 
 def _connection_payload(controllers: list[object]) -> dict[str, object]:

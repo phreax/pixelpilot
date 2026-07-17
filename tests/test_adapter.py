@@ -8,10 +8,18 @@ from app.state.store import ConnectionState
 
 
 class FakeBackend:
-    def __init__(self, snapshots: list[Snapshot | None]) -> None:
+    def __init__(
+        self,
+        snapshots: list[Snapshot | None],
+        *,
+        connection: ConnectionState | None = None,
+    ) -> None:
         self.snapshots = snapshots
         self.reconnects = 0
         self.closed = False
+        self.connection = connection or ConnectionState(
+            connected=True, controller_name="Fake Pad"
+        )
 
     def poll(self) -> Snapshot | None:
         if not self.snapshots:
@@ -19,7 +27,7 @@ class FakeBackend:
         return self.snapshots.pop(0)
 
     def describe(self) -> ConnectionState:
-        return ConnectionState(connected=True, controller_name="Fake Pad")
+        return self.connection
 
     def reconnect(self) -> None:
         self.reconnects += 1
@@ -58,7 +66,7 @@ def test_button_release_edge_is_emitted_on_later_tick():
 
 
 def test_disconnected_ticks_do_not_reconnect_every_time():
-    backend = FakeBackend([None, None])
+    backend = FakeBackend([None, None], connection=ConnectionState(connected=False))
     adapter = PollingControllerAdapter(backend)
 
     adapter.start(lambda event: None)
@@ -66,6 +74,22 @@ def test_disconnected_ticks_do_not_reconnect_every_time():
     adapter.tick()
 
     assert backend.reconnects == 1
+
+
+def test_connected_controller_without_snapshot_reports_connected():
+    backend = FakeBackend(
+        [None],
+        connection=ConnectionState(connected=True, controller_name="Recognized Pad"),
+    )
+    states: list[ConnectionState] = []
+    adapter = PollingControllerAdapter(backend, on_connection=states.append)
+
+    adapter.start(lambda event: None)
+    adapter.tick()
+
+    assert [(state.connected, state.controller_name) for state in states] == [
+        (True, "Recognized Pad")
+    ]
 
 
 def test_stop_closes_backend_and_disables_tick():

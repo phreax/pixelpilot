@@ -1,11 +1,11 @@
 # Plan
 
-Priorities and active epics for the Gamepad MIDI Mapper. Source of truth for scope:
+Priorities and active epics for PixelPilot. Source of truth for scope:
 [`vision.md`](vision.md) and [`specs/gamepad-midi-mapper-prd.md`](specs/gamepad-midi-mapper-prd.md).
 
 ## Active epic
 
-- **Gamepad MIDI Mapper MVP** — [`tasks/gamepad-midi-mapper-mvp.md`](tasks/gamepad-midi-mapper-mvp.md)
+- **PixelPilot MVP** — [`tasks/gamepad-midi-mapper-mvp.md`](tasks/gamepad-midi-mapper-mvp.md)
   Ship the PRD §32 MVP: macOS NiceGUI app mapping a gamepad to MIDI with a live digital
   twin, editable auto-saving JSON profiles, reusing the lovepong controller integration.
   15 dependency-ordered tasks reconciling the existing `app/` spike and adding tests.

@@ -115,11 +115,15 @@ class PollingControllerAdapter:
         except Exception as exc:  # never let a backend hiccup kill the UI timer
             logger.debug("controller poll error: %s", exc)
             snapshot = None
-        self._update_connection(snapshot is not None)
+        state = self._backend.describe()
+        connected = snapshot is not None or state.connected
+        if snapshot is not None and not state.connected:
+            state = ConnectionState(connected=True)
+        self._update_connection(state, connected)
         if snapshot is None:
             if self._last:
                 self._last = {}
-            if now - self._last_reconnect >= 1.0:  # throttle reconnect (PRD §9)
+            if not connected and now - self._last_reconnect >= 1.0:  # throttle reconnect (PRD §9)
                 self._last_reconnect = now
                 self._backend.reconnect()
             return
@@ -134,11 +138,11 @@ class PollingControllerAdapter:
 
     # --- Internals --------------------------------------------------------------
 
-    def _update_connection(self, connected: bool) -> None:
+    def _update_connection(self, state: ConnectionState, connected: bool) -> None:
         if connected != self._connected:
             self._connected = connected
             if self._on_connection is not None:
-                self._on_connection(self._backend.describe())
+                self._on_connection(state)
 
     def _emit_diff(self, snapshot: Snapshot) -> None:
         handler = self._on_event

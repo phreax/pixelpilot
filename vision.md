@@ -1,4 +1,4 @@
-# Vision — Gamepad MIDI Mapper
+# Vision — PixelPilot
 
 ## What it is
 A small, native macOS desktop app that connects a generic 8BitDo-style gamepad,

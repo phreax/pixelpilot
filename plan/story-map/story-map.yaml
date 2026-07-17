@@ -1,6 +1,6 @@
-# Story map backbone for the Gamepad MIDI Mapper MVP.
-id: gamepad-midi-mapper
-name: Gamepad MIDI Mapper
+# Story map backbone for the PixelPilot MVP.
+id: pixelpilot
+name: PixelPilot
 description: Bridge a generic 8BitDo-style gamepad to MIDI with a live digital twin (macOS).
 owner: michael
 domain: creative-tools / live-performance

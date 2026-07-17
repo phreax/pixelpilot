@@ -18,7 +18,7 @@ from app.controller.events import ControllerEvent
 from app.midi.engine import MidiEngine
 from app.profiles import repository
 from app.profiles.defaults import default_mapping, default_profile
-from app.profiles.models import MidiMapping, Profile
+from app.profiles.models import MidiMapping, Profile, normalize_mapping
 from app.state.store import ConnectionState, StateStore
 from app.ui import theme
 from app.ui.controller_twin import ControllerTwin
@@ -184,6 +184,7 @@ class GamepadMapperUI:
         self._map_mode = bool(enabled)
 
     def on_mapping_changed(self, mapping: MidiMapping) -> None:
+        mapping = normalize_mapping(mapping)
         self._profile.mappings[mapping.control_id] = mapping
         self._engine.update_mapping(mapping)
         self._autosave()

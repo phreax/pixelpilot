@@ -1,4 +1,4 @@
-# Gamepad MIDI Mapper MVP Epic
+# PixelPilot MVP Epic
 
 **Status**: 📋 PLANNED
 **Goal**: Ship the PRD §32 MVP — a macOS NiceGUI app that maps a gamepad to MIDI with a live digital twin.
@@ -43,6 +43,8 @@ Model a mapping and the complete factory CC map, with total (de)serialization.
 - Given the Default profile, should map every control to its PRD §17 CC on channel 1.
 - Given a profile dict with unknown or missing fields, should load without error using defaults.
 - Given an analog control, should default to continuous mode; a digital control to momentary 127/0.
+- Given an axis mapping is loaded or edited, should normalize it to continuous CC output.
+- Given a trigger mapping is loaded or edited, should allow continuous, momentary, or toggle behavior.
 
 ---
 
@@ -77,6 +79,7 @@ Discover/open ports and convert events to messages off the render path.
 - Given available ports, should list them; given none, should report empty without raising.
 - Given a continuous axis, should suppress duplicate values and rate-limit to ≤120 msg/s.
 - Given a momentary button, should send press then release; given toggle, should flip only on press.
+- Given a trigger in momentary or toggle mode, should behave like a button at the trigger threshold.
 - Given a profile change, should reset toggle state; given a vanished port, should close it without crashing.
 
 ---
@@ -100,6 +103,7 @@ Real input via pyglet + the macOS GameController framework, adapted from lovepon
 - Given an 8BitDo/Switch-mode pad on macOS, should discover it and read all 23 controls' values.
 - Given pyglet's controller quirks, should apply the lovepong compat shims (Switch Pro mappings, HID guard).
 - Given a disconnect, should return no snapshot so the driver reconnects.
+- Given the helper emits multiple snapshots before the UI drains, should apply only the newest snapshot.
 
 ---
 
@@ -175,4 +179,5 @@ Compose the app, handle empty/error states, wire logging, and verify it launches
 **Requirements**:
 - Given startup, should load settings + active profile, open the remembered MIDI port, and start polling.
 - Given a controller or MIDI disconnect, should show a non-blocking state and never crash.
+- Given a controller is connected before a readable input snapshot exists, should still show it as connected.
 - Given `python -m app.main`, should launch the native window and render the twin.
