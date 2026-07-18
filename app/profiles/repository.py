@@ -33,7 +33,64 @@ def _backfill(profile: Profile) -> Profile:
     """Ensure every known control has a mapping."""
     for cid in control_ids.CONTROL_IDS:
         profile.mappings.setdefault(cid, default_mapping(cid))
+    _upgrade_legacy_axis_defaults(profile)
+    _upgrade_legacy_dpad_defaults(profile)
     return normalize_profile(profile)
+
+
+def _upgrade_legacy_axis_defaults(profile: Profile) -> None:
+    """Rename old factory stick absolute mode from continuous to momentary."""
+    for cid in control_ids.CONTROL_IDS:
+        control = control_ids.get_control(cid)
+        if control.kind != "axis":
+            continue
+        mapping = profile.mappings.get(cid)
+        if mapping is None:
+            continue
+        if (
+            mapping.message_type == "cc"
+            and mapping.channel == 1
+            and mapping.number == control.default_cc
+            and mapping.mode == "continuous"
+            and mapping.minimum == 0
+            and mapping.maximum == 127
+            and mapping.enabled
+        ):
+            mapping.mode = "momentary"
+        default = default_mapping(cid)
+        if (
+            mapping.message_type == "cc"
+            and mapping.channel == 1
+            and mapping.number == control.default_cc
+            and mapping.minimum == 0
+            and mapping.maximum == 127
+            and mapping.enabled
+            and mapping.smoothing == 0.0
+        ):
+            mapping.smoothing = default.smoothing
+
+
+def _upgrade_legacy_dpad_defaults(profile: Profile) -> None:
+    """Move old factory D-pad button mappings to the linked continuous defaults.
+
+    This only changes mappings that still look exactly like the original factory
+    defaults, so explicit user remaps keep their chosen mode and CC number.
+    """
+    for cid in control_ids.DPAD_DIRECTIONS:
+        mapping = profile.mappings.get(cid)
+        if mapping is None:
+            continue
+        control = control_ids.get_control(cid)
+        if (
+            mapping.message_type == "cc"
+            and mapping.channel == 1
+            and mapping.number == control.default_cc
+            and mapping.mode == "momentary"
+            and mapping.minimum == 0
+            and mapping.maximum == 127
+            and mapping.enabled
+        ):
+            profile.mappings[cid] = default_mapping(cid)
 
 
 def save_profile(profile: Profile, profiles_dir: Path = PROFILES_DIR) -> Path:
@@ -90,7 +147,14 @@ def ensure_default_profile(profiles_dir: Path = PROFILES_DIR) -> Profile:
     path = profile_path(profile.name, profiles_dir)
     if not path.exists():
         save_profile(profile, profiles_dir)
-    return load_profile(profile.name, profiles_dir)
+    loaded = load_profile(profile.name, profiles_dir)
+    try:
+        existing = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        existing = None
+    if loaded.to_dict() != existing:
+        save_profile(loaded, profiles_dir)
+    return loaded
 
 
 def _readable_json(path: Path) -> bool:

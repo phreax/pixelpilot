@@ -29,6 +29,7 @@ class MidiMapping:
     minimum: int = 0              # output MIDI min, 0..127
     maximum: int = 127            # output MIDI max, 0..127
     deadzone: float = 0.0
+    smoothing: float = 0.0
     invert: bool = False
     curve: Curve = "linear"
     enabled: bool = True
@@ -43,7 +44,7 @@ class MidiMapping:
         base = cls(control_id=control_id)
         for key in (
             "message_type", "channel", "number", "mode", "minimum", "maximum",
-            "deadzone", "invert", "curve", "enabled",
+            "deadzone", "smoothing", "invert", "curve", "enabled",
         ):
             if key in data and data[key] is not None:
                 setattr(base, key, data[key])
@@ -93,8 +94,14 @@ def normalize_mapping(mapping: MidiMapping) -> MidiMapping:
         return mapping
     if control.kind == "axis":
         mapping.message_type = "cc"
-        mapping.mode = "continuous"
+        if mapping.mode not in ("momentary", "continuous"):
+            mapping.mode = "momentary"
     elif control.kind == "trigger":
+        if mapping.mode not in ("continuous", "momentary", "toggle"):
+            mapping.mode = "continuous"
+        if mapping.mode == "continuous":
+            mapping.message_type = "cc"
+    elif control.group == "dpad":
         if mapping.mode not in ("continuous", "momentary", "toggle"):
             mapping.mode = "continuous"
         if mapping.mode == "continuous":

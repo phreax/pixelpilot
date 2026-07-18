@@ -28,6 +28,9 @@ from app.state.store import ConnectionState
 logger = logging.getLogger(__name__)
 _NSDate: object | None = None
 _NSRunLoop: object | None = None
+_WORKER_ACTIVE_PUMP_SECONDS = 0.004
+_WORKER_IDLE_CONNECTED_PUMP_SECONDS = 0.012
+_WORKER_IDLE_DISCONNECTED_PUMP_SECONDS = 0.05
 
 
 def _load_gc_class() -> object | None:
@@ -239,19 +242,35 @@ def _game_controller_worker() -> None:
     last_connection: dict[str, object] | None = None
     last_snapshot: Snapshot | None = None
     while True:
-        _pump_run_loop(0.004)
         controllers = _controllers(gc_class)
         connection = _connection_payload(controllers)
+        changed = False
         if connection != last_connection:
             last_connection = connection
             _emit_message("connection", connection)
+            changed = True
 
         snapshot = _snapshot_for(controllers)
         if snapshot is not None and snapshot != last_snapshot:
             last_snapshot = snapshot
             _emit_message("snapshot", snapshot)
+            changed = True
         elif snapshot is None:
             last_snapshot = None
+        _pump_run_loop(
+            _worker_pump_seconds(
+                connected=bool(connection.get("connected")),
+                changed=changed,
+            )
+        )
+
+
+def _worker_pump_seconds(*, connected: bool, changed: bool) -> float:
+    if changed:
+        return _WORKER_ACTIVE_PUMP_SECONDS
+    if connected:
+        return _WORKER_IDLE_CONNECTED_PUMP_SECONDS
+    return _WORKER_IDLE_DISCONNECTED_PUMP_SECONDS
 
 
 def _is_snapshot_line(line: bytes) -> bool:

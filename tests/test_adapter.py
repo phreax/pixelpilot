@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.controller import adapter as adapter_mod
 from app.controller.adapter import PollingControllerAdapter, Snapshot
 from app.controller.events import ControllerEvent
 from app.state.store import ConnectionState
@@ -103,3 +104,59 @@ def test_stop_closes_backend_and_disables_tick():
 
     assert backend.closed
     assert events == []
+
+
+def test_held_dpad_emits_accelerating_repeat_press_events(monkeypatch):
+    now = 10.0
+
+    def fake_monotonic() -> float:
+        return now
+
+    monkeypatch.setattr(adapter_mod, "monotonic", fake_monotonic)
+    backend = FakeBackend([
+        {"dpad_up": 1.0},
+        {"dpad_up": 1.0},
+        {"dpad_up": 1.0},
+    ])
+    adapter = PollingControllerAdapter(backend)
+    events: list[ControllerEvent] = []
+
+    adapter.start(events.append)
+    adapter.tick()
+    now += 0.34
+    adapter.tick()
+    now += 0.02
+    adapter.tick()
+
+    assert [(event.control_id, event.pressed) for event in events] == [
+        ("dpad_up", True),
+        ("dpad_up", True),
+    ]
+
+
+def test_held_axis_emits_repeat_events(monkeypatch):
+    now = 20.0
+
+    def fake_monotonic() -> float:
+        return now
+
+    monkeypatch.setattr(adapter_mod, "monotonic", fake_monotonic)
+    backend = FakeBackend([
+        {"left_stick_x": 1.0},
+        {"left_stick_x": 1.0},
+        {"left_stick_x": 1.0},
+    ])
+    adapter = PollingControllerAdapter(backend)
+    events: list[ControllerEvent] = []
+
+    adapter.start(events.append)
+    adapter.tick()
+    now += 0.34
+    adapter.tick()
+    now += 0.02
+    adapter.tick()
+
+    assert [(event.control_id, event.value) for event in events] == [
+        ("left_stick_x", 1.0),
+        ("left_stick_x", 1.0),
+    ]

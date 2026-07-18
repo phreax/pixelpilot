@@ -74,12 +74,16 @@ class GamepadMapperUI:
             store, lambda: SystemInfo.default_info(store, self._backend_name, "RtMidi"),
         )
         self._live = LiveInputPill(store)
-        self._activity = InputActivity(store)
+        self._activity = InputActivity(
+            store, on_select=self.select_control, get_selected=lambda: self._selected,
+        )
 
         self._conn_pill: ui.html | None = None
         self._output_status: ui.html | None = None
         self._map_toggle: ui.switch | None = None
         self._dark: ui.dark_mode | None = None
+        self._last_tick_signature: tuple | None = None
+        self._last_conn_markup: str | None = None
 
     # --- Build ------------------------------------------------------------------
 
@@ -103,7 +107,8 @@ class GamepadMapperUI:
             "display:flex; align-items:center; gap:16px; padding:0 20px"
         ):
             ui.html(f'<div class="gm-appicon"><img src="/assets/{config.ICON_ASSET}" alt="Gamepad"></div>')
-            self._conn_pill = ui.html(self._conn_markup(ConnectionState()))
+            self._last_conn_markup = self._conn_markup(ConnectionState())
+            self._conn_pill = ui.html(self._last_conn_markup)
             ui.element("div").style("width:1px; height:34px; background:var(--border)")
             ui.label("MIDI Device").classes("gm-label")
             self._output_status = ui.html(self._output_markup())
@@ -160,18 +165,29 @@ class GamepadMapperUI:
     def _poll_input(self) -> None:
         self._adapter.tick()
 
-    def _tick(self) -> None:
+    def _tick(self) -> bool:
         events = self._store.drain()
         if self._learning:
             self._maybe_learn(events)
-        connected = self._store.connection().connected
-        self._twin.refresh(connected)
-        self._controls.refresh()
-        self._live.refresh()
-        self._activity.refresh()
-        self._sysinfo.refresh()
+        connection = self._store.connection()
+        signature = self._render_signature(connection)
+        if not events and signature == self._last_tick_signature:
+            return False
+        connected = connection.connected
+        changed = False
+        changed = self._twin.refresh(connected) or changed
+        changed = self._controls.refresh() or changed
+        changed = self._live.refresh() or changed
+        changed = self._activity.refresh() or changed
+        changed = self._sysinfo.refresh() or changed
         if self._conn_pill is not None:
-            self._conn_pill.set_content(self._conn_markup(self._store.connection()))
+            markup = self._conn_markup(connection)
+            if markup != self._last_conn_markup:
+                self._conn_pill.set_content(markup)
+                self._last_conn_markup = markup
+                changed = True
+        self._last_tick_signature = signature
+        return changed
 
     # --- Actions ----------------------------------------------------------------
 
@@ -313,6 +329,19 @@ class GamepadMapperUI:
 
     def _resolved_theme(self) -> str:
         return "dark" if self._theme_mode == "dark" else "light"
+
+    def _render_signature(self, connection: ConnectionState) -> tuple:
+        return (
+            connection.connected,
+            connection.controller_name,
+            connection.battery_level,
+            self._selected,
+            self._map_mode,
+            self._learning,
+            self._store.version(),
+            self._store.is_live(),
+            tuple(self._store.activity_series()),
+        )
 
     def _rebuild_topbar(self) -> None:
         ui.navigate.reload()  # simplest reliable refresh of profile dropdown

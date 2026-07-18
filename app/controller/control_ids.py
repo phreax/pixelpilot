@@ -68,6 +68,22 @@ STICKS: dict[str, tuple[str, str]] = {
     "right_stick": ("right_stick_x", "right_stick_y"),
 }
 
+DPAD_DIRECTIONS: tuple[str, ...] = (
+    "dpad_up", "dpad_down", "dpad_left", "dpad_right",
+)
+
+DPAD_PAIRS: dict[str, tuple[str, str]] = {
+    "dpad_y": ("dpad_up", "dpad_down"),
+    "dpad_x": ("dpad_right", "dpad_left"),
+}
+
+DPAD_DIRECTION_SIGN: dict[str, int] = {
+    "dpad_up": 1,
+    "dpad_right": 1,
+    "dpad_down": -1,
+    "dpad_left": -1,
+}
+
 
 def get_control(control_id: str) -> ControlDef:
     """Return the :class:`ControlDef` for ``control_id`` or raise ``KeyError``."""

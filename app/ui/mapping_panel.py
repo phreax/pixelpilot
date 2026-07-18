@@ -63,6 +63,7 @@ class MappingPanel:
         analog = control.kind in ("axis", "trigger")
         axis = control.kind == "axis"
         trigger = control.kind == "trigger"
+        dpad = control.group == "dpad"
 
         # Control selector (dropdown with magenta dot).
         with ui.row().classes("items-center gap-2 w-full no-wrap"):
@@ -85,9 +86,12 @@ class MappingPanel:
 
         if axis:
             ui.select(
-                {"continuous": "Continuous"}, value="continuous", label="Mode",
+                {"momentary": "Momentary", "continuous": "Continuous"},
+                value=m.mode,
+                label="Mode",
+                on_change=lambda e: self._set(m, "mode", e.value),
             ).props("outlined dense").classes("w-full")
-        elif trigger:
+        elif trigger or dpad:
             ui.select(
                 {
                     "continuous": "Continuous",
@@ -107,13 +111,19 @@ class MappingPanel:
         self._stepper("Min Value", m.minimum, 0, 127, lambda v: self._set(m, "minimum", int(v)))
         self._stepper("Max Value", m.maximum, 0, 127, lambda v: self._set(m, "maximum", int(v)))
 
-        if analog:
+        if trigger:
             self._stepper(
                 "Dead Zone", round(m.deadzone, 2), 0.0, 0.9,
                 lambda v: self._set(m, "deadzone", float(v)), step=0.01,
             )
             ui.switch("Invert", value=m.invert,
                       on_change=lambda e: self._set(m, "invert", bool(e.value)))
+        if axis:
+            self._stepper(
+                "Smoothing", round(m.smoothing, 2), 0.0, 0.95,
+                lambda v: self._set(m, "smoothing", float(v)), step=0.01,
+            )
+        if analog:
             ui.select(
                 {"linear": "Linear", "soft": "Soft", "exponential": "Exponential"},
                 value=m.curve, label="Curve",

@@ -53,6 +53,15 @@ POLL_RATE_HZ = 250          # controller polling target
 UI_REFRESH_HZ = 60          # twin/activity redraw target
 AXIS_MAX_MSGS_PER_SEC = 120  # per-axis MIDI throttle
 DEFAULT_DEADZONE = 0.12
+DEFAULT_AXIS_SMOOTHING = 0.62  # 0=raw, closer to 1=heavier stick smoothing
+AXIS_RATE_LIMIT_BYPASS_STEPS = 8  # keep fast intentional stick moves responsive
+AXIS_REPEAT_THRESHOLD = 0.18
+AXIS_CONTINUOUS_STEP = 1
+DPAD_REPEAT_INITIAL_DELAY_SEC = 0.35
+DPAD_REPEAT_INITIAL_INTERVAL_SEC = 0.16
+DPAD_REPEAT_MIN_INTERVAL_SEC = 0.045
+DPAD_REPEAT_ACCELERATION = 0.88
+DPAD_CONTINUOUS_STEP = 1
 
 # --- Colors (PRD §7) — single source for CSS custom properties ------------------
 

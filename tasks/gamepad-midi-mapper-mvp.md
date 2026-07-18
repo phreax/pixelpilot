@@ -114,6 +114,7 @@ Thread-safe hand-off from the poll thread to the NiceGUI render loop.
 **Requirements**:
 - Given events on the poll thread, should queue them and fold them into current state when the UI drains.
 - Given the UI, should expose current values, stick vectors, activity series, and live/connection state.
+- Given no input or connection state changes, should avoid browser updates while preserving live feedback latency.
 
 ---
 

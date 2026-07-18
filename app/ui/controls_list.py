@@ -39,6 +39,7 @@ class ControlsList:
         self._on_select = on_select
         self._get_selected = get_selected
         self._rows: dict[str, ui.element] = {}
+        self._last_classes: dict[str, list[str]] = {}
 
     def build(self) -> None:
         with ui.column().classes("w-full gap-1"):
@@ -58,7 +59,8 @@ class ControlsList:
                     ui.html(f'<div class="gm-control-sub">{sub.strip()}</div>')
         row.on("click", lambda _e, cid=control.control_id: self._on_select(cid))
 
-    def refresh(self) -> None:
+    def refresh(self) -> bool:
+        changed = False
         selected = self._get_selected()
         for cid, row in self._rows.items():
             classes = "gm-control-row"
@@ -66,8 +68,13 @@ class ControlsList:
                 classes += " selected"
             if self._store.is_pressed(cid):
                 classes += " flash"
-            row._classes = classes.split()
-            row.update()
+            class_list = classes.split()
+            if self._last_classes.get(cid) != class_list:
+                row._classes = class_list
+                row.update()
+                self._last_classes[cid] = class_list
+                changed = True
+        return changed
 
     def scroll_to(self, control_id: str) -> None:
         if control_id not in self._rows:

@@ -20,6 +20,7 @@ from nicegui import app, ui
 from app import config, settings_store
 from app.controller.events import ControllerEvent
 from app.controller.factory import create_adapter
+from app.midi.dispatcher import MidiDispatcher
 from app.midi.engine import MidiEngine
 from app.profiles import repository
 from app.state.store import ConnectionState, StateStore
@@ -62,11 +63,14 @@ def build_app() -> None:
         midi_log = logging.getLogger("app.midi")
         input_log = logging.getLogger("app.input")
 
-        def observe(kind: str, channel: int, number: int, value: int) -> None:
+        def observe(control_id: str, kind: str, channel: int, number: int, value: int) -> None:
+            store.set_output_value(control_id, value)
             if debug:
                 midi_log.debug("send %s ch=%d num=%d val=%d", kind, channel + 1, number, value)
 
         engine = MidiEngine(observer=observe)
+        dispatcher = MidiDispatcher(engine)
+        dispatcher.start()
         app_log = logging.getLogger(__name__)
 
         def set_virtual_output(controller_name: str | None = None) -> None:
@@ -89,19 +93,20 @@ def build_app() -> None:
         )
 
         def on_event(event: ControllerEvent) -> None:
-            engine.handle_event(event)   # MIDI output (off render path)
             store.push_event(event)      # UI bridge
+            dispatcher.handle_event(event)
             if debug:
                 input_log.debug("event %s=%.3f pressed=%s",
                                 event.control_id, event.value, event.pressed)
 
         adapter.start(on_event)
         _svc.update(store=store, engine=engine, adapter=adapter,
-                    settings=settings, backend=backend_name)
+                    dispatcher=dispatcher, settings=settings, backend=backend_name)
 
     def _shutdown() -> None:
         if _svc:
             _svc["adapter"].stop()
+            _svc["dispatcher"].close()
             _svc["engine"].close()
 
     app.on_startup(_startup)

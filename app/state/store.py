@@ -31,23 +31,38 @@ class StateStore:
         self._lock = threading.Lock()
         self._events: queue.Queue[ControllerEvent] = queue.Queue(maxsize=4096)
         self._values: dict[str, float] = {}
+        self._output_values: dict[str, int] = {}
         self._pressed: dict[str, bool] = {}
         self._connection = ConnectionState()
         self._activity: deque[tuple[float, float]] = deque(maxlen=activity_samples)
         self._last_event_at = 0.0
+        self._version = 0
 
     # --- Producer side (input poll timer) --------------------------------------
 
     def push_event(self, event: ControllerEvent) -> None:
-        """Enqueue an event from the polling timer (drops if the UI stalls)."""
+        """Enqueue an event from the polling timer, preserving the newest input."""
         try:
             self._events.put_nowait(event)
         except queue.Full:
-            pass
+            try:
+                self._events.get_nowait()
+                self._events.put_nowait(event)
+            except queue.Empty:
+                pass
 
     def set_connection(self, state: ConnectionState) -> None:
         with self._lock:
+            if state != self._connection:
+                self._version += 1
             self._connection = state
+
+    def set_output_value(self, control_id: str, value: int) -> None:
+        value = max(0, min(127, int(value)))
+        with self._lock:
+            if self._output_values.get(control_id) != value:
+                self._version += 1
+            self._output_values[control_id] = value
 
     # --- Consumer side (render timer) ------------------------------------------
 
@@ -73,6 +88,7 @@ class StateStore:
         magnitude = abs(event.value)
         self._last_event_at = event.timestamp
         self._activity.append((event.timestamp, magnitude))
+        self._version += 1
 
     # --- Reads (UI render path) -------------------------------------------------
 
@@ -83,6 +99,10 @@ class StateStore:
     def value(self, control_id: str) -> float:
         with self._lock:
             return self._values.get(control_id, 0.0)
+
+    def output_value(self, control_id: str) -> int:
+        with self._lock:
+            return self._output_values.get(control_id, 64 if _is_centered(control_id) else 0)
 
     def is_pressed(self, control_id: str) -> bool:
         with self._lock:
@@ -109,3 +129,17 @@ class StateStore:
     def is_live(self) -> bool:
         with self._lock:
             return monotonic() - self._last_event_at < 1.0 and self._connection.connected
+
+    def version(self) -> int:
+        with self._lock:
+            return self._version
+
+
+def _is_centered(control_id: str) -> bool:
+    try:
+        from app.controller import control_ids
+
+        control = control_ids.get_control(control_id)
+        return control.kind == "axis" or control.group == "dpad"
+    except Exception:
+        return False

@@ -45,6 +45,8 @@ class ControllerTwin:
         self._stage: ui.element | None = None
         self._overlay: ui.html | None = None
         self._hit_layer: ui.element | None = None
+        self._last_stage_classes: list[str] | None = None
+        self._last_overlay_markup: str | None = None
 
     def build(self, light_image: str, dark_image: str) -> None:
         with ui.element("div").classes("gm-stage") as stage:
@@ -96,23 +98,32 @@ class ControllerTwin:
 
     # --- Live overlay -----------------------------------------------------------
 
-    def refresh(self, connected: bool) -> None:
+    def refresh(self, connected: bool) -> bool:
         if self._overlay is None or self._stage is None:
-            return
+            return False
+        changed = False
         stage_classes = ["gm-stage"]
         if not connected:
             stage_classes.append("disconnected")
         if self._get_map_mode():
             stage_classes.append("map-mode")
-        self._stage._classes = stage_classes
-        self._stage.update()
+        if stage_classes != self._last_stage_classes:
+            self._stage._classes = stage_classes
+            self._stage.update()
+            self._last_stage_classes = list(stage_classes)
+            changed = True
 
-        self._overlay.set_content(
+        markup = (
             f'<svg viewBox="0 0 {VIEWBOX} {VIEWBOX}" xmlns="http://www.w3.org/2000/svg">'
             f'<g class="gm-svg-light">{self._parts(GEOMS, STICK_ANCHORS)}</g>'
             f'<g class="gm-svg-dark">{self._parts(DARK_GEOMS, DARK_STICK_ANCHORS)}</g>'
             f'</svg>'
         )
+        if markup != self._last_overlay_markup:
+            self._overlay.set_content(markup)
+            self._last_overlay_markup = markup
+            changed = True
+        return changed
 
     def _parts(self, geoms: tuple[Geom, ...], stick_anchors: dict[str, Geom]) -> str:
         selected = self._get_selected()

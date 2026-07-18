@@ -240,11 +240,39 @@ def global_css() -> str:
       .gm-live-bars {{ display: flex; gap: 4px; align-items: center; }}
       .gm-live-bars span {{ width: 5px; height: 15px; border-radius: 3px; background: var(--border); }}
       .gm-live-bars span.on {{ background: var(--magenta-500); }}
+      .gm-monitor-head {{ display: flex; align-items: center; justify-content: space-between;
+        gap: 12px; margin-bottom: 10px; }}
+      .gm-monitor-tabs {{ display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px;
+        background: var(--surface); border: 1px solid var(--border); flex-shrink: 0; }}
+      .gm-monitor-tab {{ border: 0; border-radius: 999px; padding: 6px 10px;
+        background: transparent; color: var(--text-secondary); font-weight: 800;
+        font-size: 11px; cursor: pointer; letter-spacing: 0; }}
+      .gm-monitor-tab.active {{ background: var(--purple-600); color: white; }}
+      .gm-monitor-body {{ min-height: 78px; }}
       .gm-activity {{ display: flex; align-items: flex-end; gap: 3px; height: 60px; }}
       .gm-activity span {{ flex: 1; border-radius: 4px 4px 0 0; background: var(--purple-100);
         min-height: 3px; }}
       .gm-activity span.hot {{ background: var(--magenta-500); }}
       :root[data-theme="dark"] .gm-activity span {{ background: rgba(124,77,255,.28); }}
+      .gm-output-values {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px 10px; max-height: 178px; overflow: auto; padding-right: 2px; }}
+      .gm-output-row {{ display: grid; grid-template-columns: minmax(72px, 1fr) minmax(80px, 1.4fr) 28px;
+        align-items: center; gap: 8px; width: 100%; border: 1px solid transparent;
+        border-radius: 8px; background: transparent; color: var(--text); padding: 5px 6px;
+        cursor: pointer; text-align: left; }}
+      .gm-output-row:hover {{ background: var(--surface); border-color: var(--border); }}
+      .gm-output-row.selected {{ background: rgba(109,53,232,.14); border-color: var(--purple-600); }}
+      .gm-output-name {{ overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+        color: var(--text-secondary); font-size: 11px; font-weight: 800; }}
+      .gm-output-track {{ position: relative; height: 10px; border-radius: 999px;
+        background: var(--surface); border: 1px solid var(--border); overflow: hidden; }}
+      .gm-output-fill {{ position: absolute; top: 0; bottom: 0; border-radius: 999px;
+        background: var(--magenta-500); min-width: 2px; }}
+      .gm-output-track.centered .gm-output-fill {{ background: var(--purple-500); }}
+      .gm-output-zero {{ display: none; position: absolute; top: -2px; bottom: -2px; left: 50%;
+        width: 1px; background: var(--text-secondary); opacity: .7; z-index: 1; }}
+      .gm-output-track.centered .gm-output-zero {{ display: block; }}
+      .gm-output-number {{ justify-self: end; color: var(--text); font-size: 11px; font-weight: 900; }}
     </style>
     """
 
